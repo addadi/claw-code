@@ -203,6 +203,10 @@ const MODEL_REGISTRY: &[(&str, ProviderMetadata)] = &[
 ];
 
 #[must_use]
+fn env_override(key: &str) -> Option<String> {
+    std::env::var(key).ok().filter(|v| !v.is_empty())
+}
+
 pub fn resolve_model_alias(model: &str) -> String {
     let trimmed = model.trim();
     let lower = trimmed.to_ascii_lowercase();
@@ -211,24 +215,27 @@ pub fn resolve_model_alias(model: &str) -> String {
         .find_map(|(alias, metadata)| {
             (*alias == lower).then_some(match metadata.provider {
                 ProviderKind::Anthropic => match *alias {
-                    "opus" => "claude-opus-4-6",
-                    "sonnet" => "claude-sonnet-4-6",
-                    "haiku" => "claude-haiku-4-5-20251213",
-                    _ => trimmed,
+                    "opus" => env_override("ANTHROPIC_DEFAULT_OPUS_MODEL")
+                        .unwrap_or_else(|| "claude-opus-4-6".to_string()),
+                    "sonnet" => env_override("ANTHROPIC_DEFAULT_SONNET_MODEL")
+                        .unwrap_or_else(|| "claude-sonnet-4-6".to_string()),
+                    "haiku" => env_override("ANTHROPIC_DEFAULT_HAIKU_MODEL")
+                        .unwrap_or_else(|| "claude-haiku-4-5-20251213".to_string()),
+                    _ => trimmed.to_string(),
                 },
                 ProviderKind::Xai => match *alias {
-                    "grok" | "grok-3" => "grok-3",
-                    "grok-mini" | "grok-3-mini" => "grok-3-mini",
-                    "grok-2" => "grok-2",
-                    _ => trimmed,
+                    "grok" | "grok-3" => "grok-3".to_string(),
+                    "grok-mini" | "grok-3-mini" => "grok-3-mini".to_string(),
+                    "grok-2" => "grok-2".to_string(),
+                    _ => trimmed.to_string(),
                 },
                 ProviderKind::OpenAi => match *alias {
-                    "kimi" => "kimi-k2.5",
-                    _ => trimmed,
+                    "kimi" => "kimi-k2.5".to_string(),
+                    _ => trimmed.to_string(),
                 },
             })
         })
-        .map_or_else(|| trimmed.to_string(), ToOwned::to_owned)
+        .unwrap_or_else(|| trimmed.to_string())
 }
 
 #[must_use]
